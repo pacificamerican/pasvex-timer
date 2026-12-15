@@ -1,0 +1,11 @@
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
+const S = import.meta.dirname;
+const [, , outDir, practice, swap] = process.argv;
+const build = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
+mkdirSync(outDir, { recursive: true });
+execFileSync("node", [`${S}/build.mjs`, S, `${outDir}/index.html`, ...(practice ? [practice, swap] : [])], { env: { ...process.env, BUILD: build }, stdio: "inherit" });
+for (const f of readdirSync(`${S}/web`)) cpSync(`${S}/web/${f}`, `${outDir}/${f}`);
+writeFileSync(`${outDir}/version.json`, JSON.stringify({ build }) + "\n");
+writeFileSync(`${outDir}/.nojekyll`, "");
+console.log("build", build);

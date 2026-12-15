@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PAS-VEX practice field timer</title>
+<meta name="claude:search" content="A looping practice field timer for a robotics tournament, made for a large touch screen on a light pastel stage. It runs 10 minutes of practice, then a 2-minute swap to reset the field, then starts the next practice by itself. Restart needs a press and hold. Sound cues mark the start, one minute left, the last ten seconds, time up and the end of the swap.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#fbf8f1">
+<style>
+__FONT__
+:root{color-scheme:light;--ink:#2b2a33;--ac:#1f7ae0;--acf:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#fbf8f1;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{font-family:Roboto,system-ui,-apple-system,Arial,sans-serif;color:#2b2a33;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;background:#fbf8f1}
+.bg{position:absolute;inset:0}
+__DAY__
+#logo{position:absolute;left:46px;top:43px;width:151px;height:92px;z-index:3;pointer-events:none}
+#masc{position:absolute;left:1614px;top:689px;width:260px;height:356px;z-index:3;pointer-events:none}
+#hd{position:absolute;top:52px;left:260px;right:64px;display:flex;justify-content:flex-end;align-items:center;gap:24px;font-size:30px;font-weight:700;color:#6b6873;z-index:3}
+#hd .off{font-size:24px;font-weight:900;padding:8px 22px;border-radius:999px;background:#e8392f;color:#fff}
+#scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:140px 280px 110px;z-index:2}
+.pill{display:inline-block;font-size:44px;font-weight:900;padding:14px 40px;border-radius:999px;background:var(--ac);color:var(--acf);transition:background .4s,color .4s;white-space:nowrap}
+#clock{font:900 380px/1 Roboto,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:12px 12px 0 var(--ac);letter-spacing:-.01em;margin:26px 0 0;white-space:nowrap;transition:text-shadow .4s}
+#clock.tick{animation:tick .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes tick{from{transform:scale(1.06)}to{transform:none}}
+#clock.over{font-size:300px;padding:40px 0;animation:pop .9s cubic-bezier(.2,1.3,.4,1)}
+.swap #clock{font-size:300px}
+#sub{display:none;font-size:58px;font-weight:800;color:#4a4950;margin:14px 0 0;line-height:1.1}
+.swap #sub{display:block}
+@keyframes pop{from{opacity:0;transform:scale(1.5);filter:blur(16px)}to{opacity:1;transform:none;filter:none}}
+#bar{width:1000px;height:18px;border-radius:9px;background:rgba(43,42,51,.1);margin:44px 0 0;overflow:hidden}
+#fill{height:100%;width:100%;border-radius:9px;background:var(--ac);transform-origin:left;transition:background .4s}
+#btns{display:flex;gap:40px;align-items:center;justify-content:center;margin:64px 0 0}
+button{font-family:inherit;position:relative;overflow:hidden;touch-action:none}
+button>svg,button>span{position:relative;z-index:1}
+.hf{position:absolute;inset:0;z-index:0;background:rgba(43,42,51,.22);transform:scaleX(0);transform-origin:left;pointer-events:none;transition:transform .3s ease-out}
+#rst .hf{background:rgba(232,57,47,.4)}
+button.holding .hf{transform:scaleX(1);transition:transform var(--hold,2s) linear}
+button.nudge{animation:nudge .4s ease}
+@keyframes nudge{20%{translate:-10px}40%{translate:9px}60%{translate:-6px}80%{translate:3px}}
+#main{height:170px;padding:0 84px 0 70px;border:0;border-radius:999px;display:flex;align-items:center;gap:24px;font-size:72px;font-weight:900;cursor:pointer;background:var(--bc,#22a565);color:var(--bf,#fff);box-shadow:0 16px 36px rgba(43,42,51,.18),0 0 60px color-mix(in srgb,var(--bc,#22a565) 30%,transparent);transition:transform .12s,background .3s,color .3s;white-space:nowrap}
+#main svg{width:68px;height:68px;fill:currentColor;flex:none}
+#main:active{transform:scale(.96)}
+#rst{height:120px;padding:0 50px 0 40px;border:0;border-radius:999px;display:flex;align-items:center;gap:16px;font-size:44px;font-weight:800;cursor:pointer;background:rgba(43,42,51,.07);color:#4a4950;box-shadow:inset 0 0 0 3px rgba(43,42,51,.14);transition:transform .12s,background .3s,opacity .3s;white-space:nowrap}
+#rst svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#rst:active{transform:scale(.96)}
+#rst:disabled{opacity:.3;cursor:default}
+button:focus{outline:none}
+button:focus-visible{outline:5px solid #2b2a33;outline-offset:6px}
+#tapnote{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);z-index:6;font-size:32px;font-weight:800;padding:12px 32px;border-radius:999px;background:#2b2a33;color:#fff;pointer-events:none}
+#tapnote[hidden]{display:none}
+#flash{position:absolute;inset:0;background:#e8392f;opacity:0;z-index:5;pointer-events:none}
+#flash.go{animation:flash 1.4s ease-out}
+@keyframes flash{0%{opacity:.6}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){button.nudge,#clock.tick,#clock.over,#flash.go{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg" id="day"></div>
+  <img id="logo" src="__LOGO__" alt="Override">
+  <img id="masc" src="__MASC__" alt="">
+  <div id="hd"><span id="snd"></span><span>Practice field timer</span></div>
+  <div id="scene">
+    <span class="pill" id="pill">Ready</span>
+    <div id="clock" role="timer" aria-live="off">10:00</div>
+    <div id="sub">Reset the field</div>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="btns">
+      <button id="main" type="button"><i class="hf"></i><svg id="mi" viewBox="0 0 24 24"></svg><span id="ml">Start</span></button>
+      <button id="rst" type="button" disabled><i class="hf"></i><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 3.5v5h5"/></svg><span id="rl">Restart</span></button>
+    </div>
+  </div>
+  <div id="tapnote" hidden>Tap for sound</div>
+  <div id="flash"></div>
+</div>
+<script>
+{
+const PRACTICE=10*60*1000,SWAP=2*60*1000,TIMESUP=4000,HOLD=2000;
+const BUILD='__BUILD__',SAVE='pasvex-timer-resume';
+const LEN={practice:PRACTICE,swap:SWAP};
+const now=()=>performance.now();
+const $=id=>document.getElementById(id);
+const tapNote=$('tapnote'),stage=$('stage'),scene=$('scene'),pill=$('pill'),clock=$('clock'),fill=$('fill'),main=$('main'),mi=$('mi'),ml=$('ml'),rst=$('rst'),rl=$('rl'),flashEl=$('flash'),snd=$('snd');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COLORS={ready:['#1f7ae0','#fff'],run:['#22a565','#fff'],paused:['#ffc928','#2b2a33'],minute:['#f97316','#fff'],final:['#e8392f','#fff'],over:['#e8392f','#fff'],swap:['#1f7ae0','#fff'],getready:['#1f7ae0','#fff']};
+const PILL={ready:'Ready',run:'Practice in progress',paused:'Paused',minute:'1 minute left',final:'Last 10 seconds',over:'Practice over',swap:'Swap teams',getready:'Get ready'};
+const ICON={play:'<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',pause:'<rect x="5.5" y="4" width="4.6" height="16" rx="1.2"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.2"/>'};
+stage.style.setProperty('--hold',HOLD/1000+'s');
+
+let state='ready',seg='practice',remaining=PRACTICE,endAt=0,shown=-1,view='',muted=false;
+
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);
+new ResizeObserver(fit).observe(document.documentElement);
+
+const left=()=>state==='running'?Math.max(0,endAt-now()):remaining;
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const isOver=ms=>state!=='ready'&&seg==='swap'&&SWAP-ms<TIMESUP;
+
+function phaseOf(ms){
+  if(state==='ready')return'ready';
+  if(state==='paused')return'paused';
+  if(seg==='practice')return ms<=10000?'final':ms<=60000?'minute':'run';
+  return isOver(ms)?'over':ms<=10000?'getready':'swap';
+}
+
+function draw(){
+  if(state==='running'&&now()>=endAt)advance();
+  const ms=left(),secs=Math.ceil(ms/1000),p=phaseOf(ms),over=isOver(ms),mode=over?'over':seg;
+  const key=p+'|'+mode+'|'+state;
+  if(key!==view){
+    const was=view.split('|')[1];view=key;const c=COLORS[p];
+    stage.style.setProperty('--ac',c[0]);stage.style.setProperty('--acf',c[1]);
+    pill.textContent=PILL[p];
+    scene.classList.toggle('swap',mode==='swap');
+    if(mode!==was){shown=-1;clock.classList.toggle('over',over);if(over)clock.textContent='Time’s up'}
+    buttons();
+  }
+  if(!over&&secs!==shown){
+    const was=shown;shown=secs;clock.textContent=fmt(secs);
+    if(state==='running'&&p==='final'&&was!==-1&&!reduce){clock.classList.remove('tick');void clock.offsetWidth;clock.classList.add('tick')}
+  }
+  fill.style.transform=`scaleX(${ms/LEN[seg]})`;
+}
+
+function advance(){
+  let ended=false,t=now();
+  while(t>=endAt){const from=seg,at=endAt;seg=seg==='practice'?'swap':'practice';endAt+=LEN[seg];if(from==='practice'&&t-at<2000)ended=true}
+  if(ended&&!reduce){flashEl.classList.remove('go');void flashEl.offsetWidth;flashEl.classList.add('go')}
+  if(ended)setTimeout(checkUpdate,2500);
+  schedule();
+}
+
+function buttons(){
+  const b=state==='running'?['pause','Pause',COLORS.paused]:state==='paused'?['play','Resume',COLORS.run]:['play','Start',COLORS.run];
+  mi.innerHTML=ICON[b[0]];
+  ml.textContent=b[1];
+  main.style.setProperty('--bc',b[2][0]);main.style.setProperty('--bf',b[2][1]);
+  main.setAttribute('aria-label',b[1]);
+  rst.disabled=state==='ready';
+  rst.setAttribute('aria-label','Hold to restart');
+}
+function nudge(b){if(reduce)return;b.classList.remove('nudge');void b.offsetWidth;b.classList.add('nudge')}
+
+function loop(){draw();if(state==='running')requestAnimationFrame(loop)}
+setInterval(()=>{if(state==='running')draw()},250);
+
+function start(){
+  if(state==='running')return;
+  const fresh=state==='ready';
+  state='running';endAt=now()+remaining;
+  draw();requestAnimationFrame(loop);
+  cue(fresh?'start':'resume');schedule();
+}
+function pause(){
+  if(state!=='running')return;
+  remaining=left();state='paused';unschedule();draw();cue('pause');
+}
+function restart(){
+  if(state==='ready')return;
+  unschedule();state='ready';seg='practice';remaining=PRACTICE;shown=-1;draw();cue('restart');
+}
+function forward(){
+  if(state==='ready')return;
+  const L=left();
+  const n=seg==='practice'?(L>60000?Math.max(60000,L-60000):L>11500?11500:0):(L>11500?11500:0);
+  if(n){
+    if(state==='running'){endAt-=L-n;if(seg==='practice'&&L>60000&&n<=60000)cue('minute');schedule()}else remaining=n;
+  }else if(state==='running'){
+    unschedule();cue(seg==='practice'?'buzzer':'start');endAt=now();
+  }else{seg=seg==='practice'?'swap':'practice';remaining=LEN[seg]}
+  draw();
+}
+function toggle(){state==='running'?pause():start()}
+
+/* audio: synthesized with Web Audio, no recorded clips; LEVEL (dB) balances the cues by measured loudness */
+const LEVEL={start:6,resume:2.5,pause:3.5,restart:10,minute:0,getready:1,tick:14,hitick:12,buzzer:0};
+let ac=null,out=null,sched=[];
+function actx(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();const lim=ac.createDynamicsCompressor();lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.2;out=ac.createGain();out.gain.value=.9;out.connect(lim).connect(ac.destination)}catch(e){return null}}
+  if(ac.state==='suspended')ac.resume().catch(()=>{});
+  return ac;
+}
+function tone(t,{f,type='sine',dur=.3,vol=.3,attack=.005,to,lp},dst,list){
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  let n=o;if(lp){const fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;o.connect(fl);n=fl}
+  n.connect(g).connect(dst);o.start(t);o.stop(t+dur+.05);
+  if(list)list.push({o,t});
+}
+function bell(t,f,vol,dst,list){[[1,1],[2.76,.35],[5.4,.12]].forEach(([m,v])=>tone(t,{f:f*m,dur:1.6/m**.3,vol:vol*v,attack:.004},dst,list))}
+const SOUNDS={
+  start:(t,d,l)=>{[523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(t+i*.09,{f,type:'triangle',dur:.35,vol:.32},d,l);tone(t+i*.09,{f:f*2,dur:.2,vol:.06},d,l)})},
+  resume:(t,d,l)=>{[659.25,1046.5].forEach((f,i)=>tone(t+i*.1,{f,type:'triangle',dur:.32,vol:.3},d,l))},
+  pause:(t,d,l)=>{[783.99,523.25].forEach((f,i)=>tone(t+i*.12,{f,type:'triangle',dur:.3,vol:.28},d,l))},
+  restart:(t,d,l)=>{tone(t,{f:900,to:300,type:'triangle',dur:.28,vol:.22},d,l)},
+  minute:(t,d,l)=>{bell(t,1046.5,.4,d,l);bell(t+.5,1046.5,.4,d,l);bell(t+1,1318.5,.45,d,l)},
+  getready:(t,d,l)=>{bell(t,783.99,.38,d,l);bell(t+.45,1046.5,.42,d,l)},
+  tick:(t,d,l)=>{tone(t,{f:880,type:'square',dur:.12,vol:.12,lp:2400},d,l);tone(t,{f:1760,dur:.08,vol:.08},d,l)},
+  hitick:(t,d,l)=>{tone(t,{f:1318.5,type:'square',dur:.16,vol:.16,lp:3200},d,l);tone(t,{f:2637,dur:.1,vol:.08},d,l)},
+  buzzer:(t,d,l)=>{[[196,'sawtooth'],[198.5,'sawtooth'],[294,'square']].forEach(([f,type])=>{
+    const o=ac.createOscillator(),g=ac.createGain(),fl=ac.createBiquadFilter();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=2200;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.02);g.gain.setValueAtTime(.16,t+1.5);g.gain.exponentialRampToValueAtTime(.0001,t+1.9);
+    o.connect(fl).connect(g).connect(d);o.start(t);o.stop(t+2);if(l)l.push({o,t})})},
+};
+function play(k,t,list){const g=ac.createGain();g.gain.value=10**(LEVEL[k]/20);g.connect(out);SOUNDS[k](t,g,list)}
+function cue(k){if(muted)return;const a=actx();if(!a)return;const go=()=>play(k,a.currentTime+.02);a.state==='running'?go():a.resume().then(go).catch(()=>{})}
+function schedule(){
+  unschedule();if(muted||state!=='running')return;const a=actx();if(!a)return;
+  const run=()=>{
+    if(state!=='running')return;unschedule();
+    const base=a.currentTime,list=[],at=(k,off)=>{if(off>.05)play(k,base+off,list)};
+    let t=left()/1000,s=seg;
+    for(let i=0;i<3;i++){
+      if(s==='practice'){at('minute',t-60);for(let k=10;k>=1;k--)at(k<=3?'hitick':'tick',t-k);at('buzzer',t);s='swap';t+=SWAP/1000}
+      else{at('getready',t-10);at('start',t);s='practice';t+=PRACTICE/1000}
+    }
+    sched=list;
+  };
+  a.state==='running'?run():a.resume().then(run).catch(()=>{});
+}
+function unschedule(){if(ac)for(const {o,t} of sched)if(t>ac.currentTime+.02){try{o.stop()}catch(e){}}sched=[]}
+function setMuted(m){muted=m;snd.innerHTML=m?'<span class="off">Sound off</span>':'';if(m)unschedule();else schedule()}
+
+/* self-update: after a practice ends, reload into a newer published build and keep the loop's place */
+function checkUpdate(){
+  if(!/^https?:$/.test(location.protocol)||state!=='running'||seg!=='swap')return;
+  fetch('version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
+    if(!v||!v.build||v.build===BUILD||state!=='running'||seg!=='swap')return;
+    try{localStorage.setItem(SAVE,JSON.stringify({seg,end:Date.now()+left(),muted,at:Date.now()}))}catch(e){return}
+    location.reload();
+  }).catch(()=>{});
+}
+function resume(){
+  let s=null;try{s=JSON.parse(localStorage.getItem(SAVE)||'null');localStorage.removeItem(SAVE)}catch(e){}
+  if(!s||Date.now()-s.at>5*60*1000||!LEN[s.seg])return;
+  seg=s.seg;state='running';endAt=now()+(s.end-Date.now());setMuted(!!s.muted);
+  draw();requestAnimationFrame(loop);schedule();
+  const a=actx();if(!a)return;
+  a.onstatechange=()=>tapNote.hidden=a.state==='running'||muted;
+  setTimeout(()=>{tapNote.hidden=a.state==='running'||muted},600);
+}
+
+/* screen stays on */
+let lock=null;
+async function wake(){try{if(!lock&&document.visibilityState==='visible'&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();draw();if(state==='running')requestAnimationFrame(loop)}});
+
+function fs(){const d=document;try{if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+
+/* press and hold */
+let hold=null;
+function holdStart(btn,action,e){
+  if(hold)return;
+  try{btn.releasePointerCapture(e.pointerId)}catch(err){}
+  btn.classList.add('holding');
+  hold={btn,id:e.pointerId,t:setTimeout(()=>{hold=null;btn.classList.remove('holding');action()},HOLD)};
+}
+function holdEnd(){
+  if(!hold)return;
+  const h=hold;hold=null;clearTimeout(h.t);h.btn.classList.remove('holding');nudge(h.btn);
+}
+
+const installed=matchMedia('(display-mode: standalone), (display-mode: minimal-ui)');
+const unlock=()=>{actx();wake();if(installed.matches&&!document.fullscreenElement)try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+addEventListener('pointerdown',unlock,{capture:true});
+addEventListener('contextmenu',e=>e.preventDefault());
+rst.addEventListener('pointerdown',e=>{if(!rst.disabled)holdStart(rst,restart,e)});
+for(const ev of ['pointerup','pointercancel','pointerleave'])rst.addEventListener(ev,holdEnd);
+addEventListener('pointermove',e=>{if(!hold||e.pointerId!==hold.id)return;const r=hold.btn.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)holdEnd()});
+main.addEventListener('click',()=>{toggle();main.blur()});
+rst.addEventListener('click',()=>rst.blur());
+addEventListener('keydown',e=>{
+  if(e.repeat&&e.key!=='Tab')return e.preventDefault();
+  const k=e.key;
+  if(k===' '||k==='Spacebar'){e.preventDefault();unlock();toggle()}
+  else if(k==='r'||k==='R'){unlock();restart()}
+  else if(k==='ArrowRight'){unlock();forward()}
+  else if(k==='f'||k==='F')fs();
+  else if(k==='m'||k==='M')setMuted(!muted);
+});
+addEventListener('keyup',e=>{if(e.key===' ')e.preventDefault()});
+
+if('serviceWorker' in navigator&&isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+fit();draw();resume();
+}
+</script>
+</body>
+</html>
