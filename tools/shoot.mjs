@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const [, , file, outDir, planJson, W = "1920", H = "1080", touch = ""] = process.argv;
-let server = null, target = "file://" + file;
+let server = null, target = /^https?:/.test(file) ? file : "file://" + file;
 if (file.startsWith("serve:")) {
 	const root = file.slice(6), types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png" };
 	server = createServer((req, res) => {
