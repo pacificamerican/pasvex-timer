@@ -49,9 +49,9 @@ await send("Page.enable");
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `
 window.__snd=[];
 const _s=OscillatorNode.prototype.start;
-OscillatorNode.prototype.start=function(when){window.__snd.push({at:+(when-this.context.currentTime).toFixed(2),f:Math.round(this.frequency.value),wall:Math.round(performance.now())});return _s.apply(this,arguments)};
+OscillatorNode.prototype.start=function(when){this.__t=when;window.__snd.push({at:+(when-this.context.currentTime).toFixed(2),f:Math.round(this.frequency.value),wall:Math.round(performance.now())});return _s.apply(this,arguments)};
 const _p=OscillatorNode.prototype.stop;
-OscillatorNode.prototype.stop=function(when){if(when===undefined)window.__stopped=(window.__stopped||0)+1;return _p.apply(this,arguments)};
+OscillatorNode.prototype.stop=function(when){if(when===undefined){window.__stopped=(window.__stopped||0)+1;(window.__early=window.__early||[]).push({f:Math.round(this.frequency.value),lead:+((this.__t-this.context.currentTime)*1000).toFixed(1)})}return _p.apply(this,arguments)};
 ` });
 await send("Page.navigate", { url: target });
 await sleep(1500);

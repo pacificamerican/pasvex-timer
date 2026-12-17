@@ -85,7 +85,7 @@ button:focus-visible{outline:5px solid #2b2a33;outline-offset:6px}
 <script>
 {
 const PRACTICE=10*60*1000,SWAP=2*60*1000,TIMESUP=4000,HOLD=2000;
-const BUILD='20261215T232630',SAVE='pasvex-timer-resume';
+const BUILD='20261217T014539',SAVE='pasvex-timer-resume';
 const LEN={practice:PRACTICE,swap:SWAP};
 const now=()=>performance.now();
 const $=id=>document.getElementById(id);
@@ -137,7 +137,7 @@ function advance(){
   while(t>=endAt){const from=seg,at=endAt;seg=seg==='practice'?'swap':'practice';endAt+=LEN[seg];if(from==='practice'&&t-at<2000)ended=true}
   if(ended&&!reduce){flashEl.classList.remove('go');void flashEl.offsetWidth;flashEl.classList.add('go')}
   if(ended)setTimeout(checkUpdate,2500);
-  schedule();
+  schedule(1);
 }
 
 function buttons(){
@@ -215,21 +215,21 @@ const SOUNDS={
 };
 function play(k,t,list){const g=ac.createGain();g.gain.value=10**(LEVEL[k]/20);g.connect(out);SOUNDS[k](t,g,list)}
 function cue(k){if(muted)return;const a=actx();if(!a)return;const go=()=>play(k,a.currentTime+.02);a.state==='running'?go():a.resume().then(go).catch(()=>{})}
-function schedule(){
-  unschedule();if(muted||state!=='running')return;const a=actx();if(!a)return;
+function schedule(keep=0){
+  unschedule(keep);if(muted||state!=='running')return;const a=actx();if(!a)return;
   const run=()=>{
-    if(state!=='running')return;unschedule();
+    if(state!=='running')return;unschedule(keep);
     const base=a.currentTime,list=[],at=(k,off)=>{if(off>.05)play(k,base+off,list)};
     let t=left()/1000,s=seg;
     for(let i=0;i<3;i++){
       if(s==='practice'){at('minute',t-60);for(let k=10;k>=1;k--)at(k<=3?'hitick':'tick',t-k);at('buzzer',t);s='swap';t+=SWAP/1000}
       else{at('getready',t-10);at('start',t);s='practice';t+=PRACTICE/1000}
     }
-    sched=list;
+    sched=sched.concat(list);
   };
   a.state==='running'?run():a.resume().then(run).catch(()=>{});
 }
-function unschedule(){if(ac)for(const {o,t} of sched)if(t>ac.currentTime+.02){try{o.stop()}catch(e){}}sched=[]}
+function unschedule(keep=0){const kept=[];if(ac)for(const n of sched){if(n.t<=ac.currentTime+.02)continue;if(n.t<ac.currentTime+keep){kept.push(n);continue}try{n.o.stop()}catch(e){}}sched=kept}
 function setMuted(m){muted=m;snd.innerHTML=m?'<span class="off">Sound off</span>':'';if(m)unschedule();else schedule()}
 
 /* self-update: after a practice ends, reload into a newer published build and keep the loop's place */
